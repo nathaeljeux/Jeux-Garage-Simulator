@@ -1,0 +1,63 @@
+
+name: Deploy Garage Simulator
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get repository files
+        uses: actions/checkout@v4
+
+      - name: Extract game
+        run: |
+          set -e
+          mkdir -p site
+          unzip -q Archive.zip -d site
+
+          PHONE=$(find site -type f -name 'Jeux_Garage_Simulator_Telephone_0.1.4.html' -print -quit)
+
+          if [ -z "$PHONE" ]; then
+            echo "Phone game file not found"
+            exit 1
+          fi
+
+          cp "$PHONE" site/index.html
+
+          PC=$(find site -type f -name 'Jeux_Garage_Simulator_PC_0.1.4.html' -print -quit)
+          if [ -n "$PC" ]; then
+            cp "$PC" site/pc.html
+          fi
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload website
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish website
+        id: deployment
+        uses: actions/deploy-pages@v4
